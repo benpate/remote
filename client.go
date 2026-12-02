@@ -150,7 +150,7 @@ func publicIPs(ctx context.Context, host string) ([]net.IP, error) {
 	// If host is an IP literal, parse and check it directly without DNS resolution.
 	if ip := net.ParseIP(host); ip != nil {
 		if !uri.IsPublicIP(ip) {
-			return nil, derp.BadRequest(location, "Blocked connection to non-public address (1)", ip)
+			return nil, derp.Forbidden(location, "Blocked connection to non-public address (1)", ip)
 		}
 		return []net.IP{ip}, nil
 	}
@@ -172,7 +172,7 @@ func publicIPs(ctx context.Context, host string) ([]net.IP, error) {
 	// Reject only when NO public address remains — a host that resolves entirely
 	// to private space is the real SSRF / DNS-rebinding case.
 	if len(ips) == 0 {
-		return nil, derp.BadRequest(location, "Blocked connection to non-public address (2)", host)
+		return nil, derp.Forbidden(location, "Blocked connection to non-public address (2)", host)
 	}
 
 	// These addresses are cleared for takeoff

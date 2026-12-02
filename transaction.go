@@ -416,6 +416,13 @@ func (t *Transaction) executeRequest() error {
 		// Let each OnError option see the failure as the client returned it, before it is wrapped
 		err = t.onError(t.request, err)
 
+		// RULE: A request that remote refused itself keeps its 403, so that no caller retries it.
+		// Every other failure is a 500: the server was not reached, and may be on a later attempt.
+		if derp.IsForbidden(err) {
+			err = derp.WrapHTTPError(err, t.request, t.response)
+			return derp.Wrap(err, location, "Request refused", derp.WithForbidden())
+		}
+
 		err = derp.WrapHTTPError(err, t.request, t.response)
 		return derp.Wrap(err, location, "Sending HTTP request", derp.WithInternalError())
 	}

@@ -47,6 +47,16 @@ Reading a stream consumes it, so `RequestBody` stores what it read back into `t.
 
 `decodeResponseBody` passes neither the body nor the caller's result to `derp.Wrap`. A detail is uncapped, and a failed decode can leave the result holding most of the body: `json.Unmarshal` keeps filling fields past a type error, `xml.Unmarshal` fills elements before a late syntax error, and a failing `io.Writer` has already received it. Attaching the result turns a 256 KB page into a 267 KB error record. The only body content in these errors is the 4 KB excerpt in derp's `HTTPError`, and `TestDecodeResponseBody_FailureOmitsResult` pins this.
 
+## A refusal that `remote` makes is a 403, and every other failed request is a 500
+
+`executeRequest` gives a failed request a 500, because the server was not reached and a later attempt may reach it. A refusal is different: the private-IP guard (`publicIPs`) and the allow-list (`validateAllowedHosts`, and `checkRedirect` on each hop) return `derp.Forbidden`, and `executeRequest` keeps that 403 when it finds one in the client's error. A caller such as hannibal's delivery queue retries a 500 for a week and drops a 403 at once, so a refusal that read as a 500 was retried until its retries ran out. Three things follow:
+
+- **A new refusal must be `derp.Forbidden`,** or it is retried. "Too many redirects" is a `BadRequest` and still reads as a 500; `TestSend_TooManyRedirectsIsAServerError` pins that until someone decides otherwise.
+- **An `OnError` hook that returns a 403 is reported as a 403,** because the test reads the error after the hooks have run.
+- **A host whose DNS names only private addresses is refused the same way,** although a later lookup could answer differently.
+
+`refusal_test.go` pins each code.
+
 ## The seam
 
 SSRF hardening is centralized in [client.go](client.go) (`safeTransport`, `guardedDialContext`, `publicIPs`, `filterPublicIPs`, `baseTransport`). Public/non-public IP classification is delegated to `benpate/uri` (`uri.IsPublicIP`). To change what counts as "non-public," change it there, not here.
