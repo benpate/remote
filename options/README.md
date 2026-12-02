@@ -28,6 +28,10 @@ Two options act on the raw `http.Request` instead:
 * **`Opaque(value)`** — overrides `request.URL.Opaque`, for servers that require characters in the path to *not* be URL-encoded (e.g. LinkedIn's REST API).
 * **`Debug()`** — dumps the full request and response to stdout. For development only.
 
+One acts on the response:
+
+* **`TruncateResponse(maxBytes)`** — reads no more than `maxBytes` of the response body and drops the rest without an error. The transaction's own `MaxResponseSize` reports an oversized body as an error; use this one when the status code is all that matters, such as a webhook or an inbox delivery that must not be retried because its answer was long.
+
 And one mocks the network entirely:
 
 * **`TestServer(hostname, fs.FS)`** — intercepts requests for a given hostname and serves canned responses from a filesystem, so tests never touch the real network. See below.
@@ -43,6 +47,8 @@ And one mocks the network entirely:
 * **`TestServer` returns a response from `ModifyRequest`, which short-circuits the network — and that means the SSRF guards never run for mocked hosts.** That is intentional and exactly what you want in a test, but don't lean on `TestServer` to exercise the dialer-level private-IP or redirect guards; those only fire on a real dial.
 
 * **`TestServer` files are raw HTTP responses, not bare bodies.** Each fixture is parsed with `http.ReadResponse`, so a file must include a status line and headers (e.g. `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{...}`), not just the body. The opened file's lifetime is tied to the response body, so it is closed when the caller closes the body — don't add your own close.
+
+* **`TruncateResponse` wraps the body, and its `Close` closes the body it wrapped.** `remote` closes only the outermost body, so a wrapper that dropped the inner `Close` would leak the connection. It runs in `AfterRequest`, so list it before any option that reads the body there.
 
 * **`Debug()` writes to stdout and is not safe for production.** It dumps full request and response bodies, including any `Authorization` header. Keep it out of committed code paths.
 
