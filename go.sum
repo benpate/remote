@@ -1,7 +1,7 @@
 github.com/benpate/derp v0.50.0 h1:2jAe0OJWfjkk0xyzF8HiwfPo1la8ewGJ0rw42YgyxT4=
 github.com/benpate/derp v0.50.0/go.mod h1:SxvA+hUVvdvMvw8CxuxqhwjbFmtehfInhMzJcEpfW6o=
-github.com/benpate/rosetta v0.50.0 h1:lFBGTe3Zo3u1d7xcBW9Ow1CGga5QoTp9iZspiNT9fiQ=
-github.com/benpate/rosetta v0.50.0/go.mod h1:Fub/aA3BfGa0TTn1qjzpWarHJ9R0VtLCdnHjlnjQwQU=
+github.com/benpate/rosetta v0.51.0 h1:mW1+0Gk7b25sMPM5vFgnQRpH4PAaYzAN6NPMLnRSjAc=
+github.com/benpate/rosetta v0.51.0/go.mod h1:Fub/aA3BfGa0TTn1qjzpWarHJ9R0VtLCdnHjlnjQwQU=
 github.com/benpate/uri v0.10.0 h1:QusKQiFve5yt5MjonESMdId5mTtek/lXuuuLuMa6Ju0=
 github.com/benpate/uri v0.10.0/go.mod h1:+k3RGD+hHmmF7Duh9QFsiD+vWCX2RzSP2qP+c/1ULCU=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
