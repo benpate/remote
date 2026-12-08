@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/benpate/uri"
 )
 
@@ -501,12 +502,12 @@ func (t *Transaction) assembleRequest(ctx context.Context) (*http.Request, error
 
 	// Validate the URL before we try to send a request.
 	if err := uri.ValidateURL(t.url); err != nil {
-		return nil, derp.Wrap(err, location, "Invalid URL", t.url, derp.WithInternalError())
+		return nil, derp.Wrap(err, location, "Invalid URL", redact.URLString(t.url), derp.WithInternalError())
 	}
 
 	// If an allow-list is set, confirm the (post-BearCap) host is permitted.
 	if err := t.validateAllowedHosts(); err != nil {
-		return nil, derp.Wrap(err, location, "Host is not allowed", t.url)
+		return nil, derp.Wrap(err, location, "Host is not allowed", redact.URLString(t.url))
 	}
 
 	// Encode the request body -- every method except GET may carry one.
@@ -550,7 +551,7 @@ func (t *Transaction) validateAllowedHosts() error {
 	parsed, err := url.Parse(t.url)
 
 	if err != nil {
-		return derp.Wrap(err, location, "Parsing URL", t.url, derp.WithInternalError())
+		return derp.Wrap(redact.URLError(err), location, "Parsing URL", derp.WithInternalError())
 	}
 
 	if t.hostIsAllowed(parsed) {
@@ -621,7 +622,8 @@ func (t *Transaction) assembleBearCap() error {
 
 	const location = "remote.Transaction.assembleBearCap"
 
-	// BearCap URLs are special.  They are used to pass a token to a remote server
+	// BearCap URLs are special.  They are used to pass a token to a remote server,
+	// so every error below reports the URL through redact.URLString
 	if strings.HasPrefix(t.url, "bear:?") {
 
 		// Split the URL into the bearcap "protocol" and the query string
@@ -630,21 +632,21 @@ func (t *Transaction) assembleBearCap() error {
 		values, err := url.ParseQuery(queryString)
 
 		if err != nil {
-			return derp.Wrap(err, location, "Invalid BearCap URL", t.url)
+			return derp.Wrap(err, location, "Invalid BearCap URL", redact.URLString(t.url))
 		}
 
 		// Validate the "u" parameter is present
 		target := values.Get("u")
 
 		if target == "" {
-			return derp.Internal(location, "BearCap URL is required", t.url)
+			return derp.Internal(location, "BearCap URL is required", redact.URLString(t.url))
 		}
 
 		// Validate the "t" parameter is present
 		token := values.Get("t")
 
 		if token == "" {
-			return derp.Internal(location, "BearCap Token is required", t.url)
+			return derp.Internal(location, "BearCap Token is required", redact.URLString(t.url))
 		}
 
 		// Set the correct values in the transaction.

@@ -40,7 +40,9 @@ func TestSend_OnError_SeesTransportFailure(t *testing.T) {
 	require.NotNil(t, seenRequest)
 	require.Equal(t, "127.0.0.1:0", seenRequest.URL.Host)
 	require.False(t, afterRequestRan, "there is no response for AfterRequest to read")
-	require.ErrorIs(t, err, seenError, "the error the hook saw is still in the chain")
+
+	// derp replaces the client's *url.Error with a copy whose URL is redacted, so the chain keeps its cause
+	require.ErrorIs(t, err, errors.Unwrap(seenError), "the cause of the error the hook saw is still in the chain")
 }
 
 // TestSend_OnError_CanReplaceTheError verifies that the error a hook returns is the one reported

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/benpate/redact"
 	"github.com/stretchr/testify/require"
 )
 
@@ -143,4 +144,22 @@ func TestAllowHosts_RejectsRedirectToDifferentPort(t *testing.T) {
 	err := Get(server.URL).AllowPrivateIPs(true).AllowHosts("127.0.0.1:" + port).Send()
 	require.Error(t, err)
 	require.False(t, redirectFollowed, "request must not follow a redirect to a different port")
+}
+
+// TestAllowHosts_ErrorOmitsQueryValues asserts that a refused host's error replaces each value in
+// the URL's query, which can be an API key.
+func TestAllowHosts_ErrorOmitsQueryValues(t *testing.T) {
+
+	_, err := Get("https://example.com/path?apiKey=SECRETTOKEN").AllowHosts("other.example").assembleRequest(t.Context())
+
+	requireNoSecret(t, err, "SECRETTOKEN")
+	require.Contains(t, errorJSON(t, err), "https://example.com/path?apiKey="+redact.Placeholder)
+}
+
+// TestAllowHosts_UnparseableURLOmitsURL asserts that a URL that does not parse is left out of the
+// error, which would otherwise quote it whole.
+func TestAllowHosts_UnparseableURLOmitsURL(t *testing.T) {
+
+	err := Get("https://[::1?apiKey=SECRETTOKEN").AllowHosts("other.example").validateAllowedHosts()
+	requireNoSecret(t, err, "SECRETTOKEN")
 }

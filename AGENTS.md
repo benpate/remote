@@ -57,6 +57,10 @@ Reading a stream consumes it, so `RequestBody` stores what it read back into `t.
 
 `refusal_test.go` pins each code.
 
+## An error reports a URL through `redact`, never as it was given
+
+A BearCap URL contains its token as `t=`, and any caller's URL can contain an API key in its query, so `Transaction` errors pass `t.url` through `redact.URLString` and a `*url.Error` through `redact.URLError`. One gap remains: the error that `uri.ValidateURL` returns quotes the raw URL in its own details, and only a fix in uri closes it. `TestBearCap_ErrorsOmitToken` and `TestAllowHosts_ErrorOmitsQueryValues` pin the rest.
+
 ## The seam
 
 SSRF hardening is centralized in [client.go](client.go) (`safeTransport`, `guardedDialContext`, `publicIPs`, `filterPublicIPs`, `baseTransport`). Public/non-public IP classification is delegated to `benpate/uri` (`uri.IsPublicIP`). To change what counts as "non-public," change it there, not here.

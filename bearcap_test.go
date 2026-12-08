@@ -1,8 +1,10 @@
 package remote
 
 import (
+	"encoding/json"
 	"testing"
 
+	"github.com/benpate/redact"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,4 +40,38 @@ func TestBearCap_InvalidQuery(t *testing.T) {
 	// A malformed query string fails to parse
 	tx := Get("bear:?%zz")
 	require.Error(t, tx.assembleBearCap())
+}
+
+// TestBearCap_ErrorsOmitToken asserts that a failed BearCap URL reports its parameter names, never
+// the token.
+func TestBearCap_ErrorsOmitToken(t *testing.T) {
+
+	check := func(name string, bearCap string, want string) {
+		t.Run(name, func(t *testing.T) {
+			err := Get(bearCap).assembleBearCap()
+			requireNoSecret(t, err, "SECRETTOKEN")
+			require.Contains(t, errorJSON(t, err), want)
+		})
+	}
+
+	check("missing URL", "bear:?t=SECRETTOKEN", "bear:?t="+redact.Placeholder)
+	check("invalid query", "bear:?t=SECRETTOKEN&%zz", "bear:?t="+redact.Placeholder)
+	check("empty token", "bear:?t=&u=http://SECRETTOKEN.example", "u="+redact.Placeholder)
+}
+
+// requireNoSecret fails when err reveals secret in its text or in its JSON form, which is what
+// a reporter stores
+func requireNoSecret(t *testing.T, err error, secret string) {
+	t.Helper()
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), secret)
+	require.NotContains(t, errorJSON(t, err), secret)
+}
+
+// errorJSON returns err encoded as JSON, details included
+func errorJSON(t *testing.T, err error) string {
+	t.Helper()
+	encoded, marshalErr := json.Marshal(err)
+	require.NoError(t, marshalErr)
+	return string(encoded)
 }
