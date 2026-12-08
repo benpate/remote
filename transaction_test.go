@@ -155,3 +155,23 @@ func TestMarshaller(t *testing.T) {
 	require.Equal(t, "Testy McTesterson", tx2.header["User-Agent"])
 	require.Equal(t, "application/x-www-form-urlencoded", tx2.header["Content-Type"])
 }
+
+// TestAssembleRequest_InvalidURLOmitsCredentials asserts that a URL that fails validation is
+// reported without its query values or password, in remote's own detail and in uri's error.
+func TestAssembleRequest_InvalidURLOmitsCredentials(t *testing.T) {
+
+	// check sends input and expects "SECRETTOKEN" nowhere in the error
+	check := func(name string, input string) {
+		t.Helper()
+		t.Run(name, func(t *testing.T) {
+			_, err := Get(input).assembleRequest(t.Context())
+			requireNoSecret(t, err, "SECRETTOKEN")
+		})
+	}
+
+	check("unparseable, key in query", "https://example.com/%zz?apiKey=SECRETTOKEN")
+	check("unparseable, password", "https://user:SECRETTOKEN@example.com/%zz")
+	check("bad scheme, key in query", "ftp://example.com/file?apiKey=SECRETTOKEN")
+	check("bad scheme, password", "ftp://user:SECRETTOKEN@example.com/")
+	check("bad host, key in query", "https://example.invalidtld/?apiKey=SECRETTOKEN")
+}

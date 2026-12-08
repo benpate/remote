@@ -2,6 +2,8 @@ module github.com/benpate/remote
 
 go 1.27.4
 
+replace github.com/benpate/uri => ../uri
+
 require (
 	github.com/benpate/derp v0.50.0
 	github.com/benpate/redact v0.1.0

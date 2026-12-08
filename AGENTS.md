@@ -59,7 +59,7 @@ Reading a stream consumes it, so `RequestBody` stores what it read back into `t.
 
 ## An error reports a URL through `redact`, never as it was given
 
-A BearCap URL contains its token as `t=`, and any caller's URL can contain an API key in its query, so `Transaction` errors pass `t.url` through `redact.URLString` and a `*url.Error` through `redact.URLError`. One gap remains: the error that `uri.ValidateURL` returns quotes the raw URL in its own details, and only a fix in uri closes it. `TestBearCap_ErrorsOmitToken` and `TestAllowHosts_ErrorOmitsQueryValues` pin the rest.
+A BearCap URL contains its token as `t=`, and any caller's URL can contain an API key in its query, so `Transaction` errors pass `t.url` through `redact.URLString` and a `*url.Error` through `redact.URLError`. `uri.ValidateURL` redacts the URL in its own errors, so its error is wrapped as it is. `TestBearCap_ErrorsOmitToken`, `TestAllowHosts_ErrorOmitsQueryValues`, and `TestAssembleRequest_InvalidURLOmitsCredentials` pin all three paths.
 
 ## The seam
 
