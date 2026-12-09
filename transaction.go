@@ -303,7 +303,7 @@ func (t *Transaction) Send() error {
 		t.closeResponseBody()
 
 		err = derp.WrapHTTPError(err, t.request, t.response)
-		err = derp.Wrap(err, location, "Building options.Response", derp.WithInternalError())
+		err = derp.Wrap(err, location, "Building options.Response", derp.WithInternal())
 		return err
 	}
 
@@ -328,7 +328,7 @@ func (t *Transaction) Send() error {
 
 	if err != nil {
 		err = derp.WrapHTTPError(err, t.request, t.response)
-		err = derp.Wrap(err, location, "Reading response body", derp.WithInternalError())
+		err = derp.Wrap(err, location, "Reading response body", derp.WithInternal())
 		return err
 	}
 
@@ -369,7 +369,7 @@ func (t *Transaction) processResponse(body []byte) error {
 		if t.failure != nil {
 			if err := t.decodeResponseBody(body, t.failure); err != nil {
 				err = derp.WrapHTTPError(err, t.request, t.response)
-				return derp.Wrap(err, location, "Parsing error response", derp.WithInternalError())
+				return derp.Wrap(err, location, "Parsing error response", derp.WithInternal())
 			}
 		}
 
@@ -425,7 +425,7 @@ func (t *Transaction) executeRequest() error {
 		}
 
 		err = derp.WrapHTTPError(err, t.request, t.response)
-		return derp.Wrap(err, location, "Sending HTTP request", derp.WithInternalError())
+		return derp.Wrap(err, location, "Sending HTTP request", derp.WithInternal())
 	}
 
 	return nil
@@ -497,12 +497,12 @@ func (t *Transaction) assembleRequest(ctx context.Context) (*http.Request, error
 
 	// Assemble BearCap URLs, if needed.
 	if err := t.assembleBearCap(); err != nil {
-		return nil, derp.Wrap(err, location, "Assembling BearCap", derp.WithInternalError())
+		return nil, derp.Wrap(err, location, "Assembling BearCap", derp.WithInternal())
 	}
 
 	// Validate the URL before we try to send a request.
 	if err := uri.ValidateURL(t.url); err != nil {
-		return nil, derp.Wrap(err, location, "Invalid URL", redact.URLString(t.url), derp.WithInternalError())
+		return nil, derp.Wrap(err, location, "Invalid URL", redact.URLString(t.url), derp.WithInternal())
 	}
 
 	// If an allow-list is set, confirm the (post-BearCap) host is permitted.
@@ -516,7 +516,7 @@ func (t *Transaction) assembleRequest(ctx context.Context) (*http.Request, error
 		body, err := t.RequestBody()
 
 		if err != nil {
-			return nil, derp.Wrap(err, location, "Creating Request Body", t.body, derp.WithInternalError())
+			return nil, derp.Wrap(err, location, "Creating Request Body", t.body, derp.WithInternal())
 		}
 
 		bodyReader = bytes.NewReader(body)
@@ -526,7 +526,7 @@ func (t *Transaction) assembleRequest(ctx context.Context) (*http.Request, error
 	result, err := http.NewRequestWithContext(ctx, t.method, t.RequestURL(), bodyReader)
 
 	if err != nil {
-		return nil, derp.Wrap(err, location, "Creating HTTP request", derp.WithInternalError())
+		return nil, derp.Wrap(err, location, "Creating HTTP request", derp.WithInternal())
 	}
 
 	// Copy the transaction's headers onto the request.
@@ -551,7 +551,7 @@ func (t *Transaction) validateAllowedHosts() error {
 	parsed, err := url.Parse(t.url)
 
 	if err != nil {
-		return derp.Wrap(redact.URLError(err), location, "Parsing URL", derp.WithInternalError())
+		return derp.Wrap(redact.URLError(err), location, "Parsing URL", derp.WithInternal())
 	}
 
 	if t.hostIsAllowed(parsed) {

@@ -73,7 +73,7 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 
 		if err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
-			err = derp.Wrap(err, location, "Error Marshalling JSON", t.body, derp.WithInternalError())
+			err = derp.Wrap(err, location, "Error Marshalling JSON", t.body, derp.WithInternal())
 			return nil, err
 		}
 
@@ -83,6 +83,6 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 	// Fall through to here means that we have an unrecognized content type.  Return an error.
 	var err error
 	err = derp.NewHTTPError(t.request, t.response)
-	err = derp.Wrap(err, location, "Unsupported Content-Type", contentType, derp.WithInternalError())
+	err = derp.Wrap(err, location, "Unsupported Content-Type", contentType, derp.WithInternal())
 	return []byte{}, err
 }

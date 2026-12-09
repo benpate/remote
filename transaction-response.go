@@ -150,7 +150,7 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 	case io.Writer:
 		if _, err := result.Write(body); err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
-			err = derp.Wrap(err, location, "Unable to write response body to io.Writer", derp.WithInternalError())
+			err = derp.Wrap(err, location, "Unable to write response body to io.Writer", derp.WithInternal())
 			return err
 		}
 		return nil
@@ -187,7 +187,7 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 		// Parse the result and return to the caller.
 		if err := xml.Unmarshal(body, result); err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
-			err = derp.Wrap(err, location, "Unable to unmarshal XML Response", derp.WithInternalError())
+			err = derp.Wrap(err, location, "Unable to unmarshal XML Response", derp.WithInternal())
 			return err
 		}
 
@@ -204,7 +204,7 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 		// Parse the result and return to the caller.
 		if err := json.Unmarshal(body, result); err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
-			err = derp.Wrap(err, location, "Unable to unmarshal JSON Response", derp.WithInternalError())
+			err = derp.Wrap(err, location, "Unable to unmarshal JSON Response", derp.WithInternal())
 			return err
 		}
 

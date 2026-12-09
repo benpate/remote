@@ -24,7 +24,7 @@ func TestUndecodableResponse_HTML(t *testing.T) {
 	// place the fault in this client.
 	require.Equal(t, http.StatusBadGateway, derp.ErrorCode(err))
 	require.True(t, derp.IsBadGateway(err))
-	require.False(t, derp.IsInternalServerError(err))
+	require.False(t, derp.IsInternal(err))
 
 	// Callers can ask for this condition by name, instead of reconstructing it
 	require.True(t, IsUndecodableResponse(err))
