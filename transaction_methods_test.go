@@ -1,7 +1,9 @@
 package remote
 
 import (
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -95,4 +97,55 @@ func TestOptions_Empty(t *testing.T) {
 	result := Options()
 	require.NotNil(t, result)
 	require.Equal(t, 0, len(result))
+}
+
+// TestTransaction_ZeroValue verifies that a Transaction that did not come from New can be built and sent
+func TestTransaction_ZeroValue(t *testing.T) {
+
+	var header http.Header
+	var query, body string
+
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		header = request.Header
+		query = request.URL.RawQuery
+		content, _ := io.ReadAll(request.Body) // a failed read leaves a body that fails the test below
+		body = string(content)
+	}))
+	t.Cleanup(server.Close)
+
+	var tx Transaction
+
+	err := tx.Post(server.URL).
+		AllowPrivateIPs(true).
+		Header("X-Custom", "one").
+		Query("a", "1").
+		Query("a", "2").
+		Form("b", "3").
+		Form("b", "4").
+		Send()
+
+	require.NoError(t, err)
+	require.Equal(t, "one", header.Get("X-Custom"))
+	require.Equal(t, ContentTypeForm, header.Get(ContentType))
+	require.Equal(t, "a=1&a=2", query)
+	require.Equal(t, "b=3&b=4", body)
+}
+
+// TestTransaction_ZeroValueSetters verifies that each setter works as the first call on a zero value
+func TestTransaction_ZeroValueSetters(t *testing.T) {
+
+	check := func(name string, set func(*Transaction) *Transaction, contentType string) {
+		t.Helper()
+
+		tx := set(&Transaction{})
+		require.Equal(t, contentType, tx.header[ContentType], name)
+	}
+
+	check("Header", func(tx *Transaction) *Transaction { return tx.Header("X-Custom", "one") }, "")
+	check("Accept", func(tx *Transaction) *Transaction { return tx.Accept(ContentTypeJSON) }, "")
+	check("Query", func(tx *Transaction) *Transaction { return tx.Query("a", "1") }, "")
+	check("Form", func(tx *Transaction) *Transaction { return tx.Form("a", "1") }, ContentTypeForm)
+	check("Body", func(tx *Transaction) *Transaction { return tx.Body("one") }, ContentTypePlain)
+	check("JSON", func(tx *Transaction) *Transaction { return tx.JSON("one") }, ContentTypeJSON)
+	check("XML", func(tx *Transaction) *Transaction { return tx.XML("one") }, ContentTypeXML)
 }

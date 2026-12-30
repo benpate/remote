@@ -91,3 +91,14 @@ func TestBearCap_SendReportsInvalid(t *testing.T) {
 	requireNoSecret(t, err, "SECRETTOKEN")
 	require.Equal(t, http.StatusInternalServerError, derp.ErrorCode(err))
 }
+
+// TestBearCap_ZeroValue verifies that a BearCap URL works on a Transaction that did not come from New
+func TestBearCap_ZeroValue(t *testing.T) {
+
+	var tx Transaction
+	tx.Get("bear:?t=token&u=https://example.com/")
+
+	require.NoError(t, tx.assembleBearCap())
+	require.Equal(t, "https://example.com/", tx.url)
+	require.Equal(t, "Bearer token", tx.header["Authorization"])
+}

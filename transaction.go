@@ -100,6 +100,12 @@ func (t *Transaction) WithRoundTripper(wrap func(next http.RoundTripper) http.Ro
 
 // Header sets a designated header value in the HTTP request.
 func (t *Transaction) Header(name string, value string) *Transaction {
+
+	// RULE: Writing to a nil map panics, and a Transaction that did not come from New has no map
+	if t.header == nil {
+		t.header = make(map[string]string)
+	}
+
 	t.header[name] = value
 	return t
 }
@@ -153,12 +159,24 @@ func (t *Transaction) UserAgent(value string) *Transaction {
 
 // Query sets a name/value pair in the URL query string.
 func (t *Transaction) Query(name string, value string) *Transaction {
+
+	// RULE: Writing to a nil map panics, and a Transaction that did not come from New has no map
+	if t.query == nil {
+		t.query = make(url.Values)
+	}
+
 	t.query.Add(name, value)
 	return t
 }
 
 // Form adds a name/value pair to the form data to be sent to the remote server.
 func (t *Transaction) Form(name string, value string) *Transaction {
+
+	// RULE: Writing to a nil map panics, and a Transaction that did not come from New has no map
+	if t.form == nil {
+		t.form = make(url.Values)
+	}
+
 	t.form.Add(name, value)
 	return t.ContentType(ContentTypeForm)
 }
@@ -651,7 +669,7 @@ func (t *Transaction) assembleBearCap() error {
 
 		// Set the correct values in the transaction.
 		t.url = target
-		t.header["Authorization"] = "Bearer " + token
+		t.Header("Authorization", "Bearer "+token)
 	}
 
 	// Success!!
