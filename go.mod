@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/benpate/derp v0.51.0
 	github.com/benpate/redact v0.2.0
-	github.com/benpate/rosetta v0.58.0
-	github.com/benpate/uri v0.11.0
+	github.com/benpate/rosetta v0.59.0
+	github.com/benpate/uri v0.12.0
 	github.com/stretchr/testify v1.12.1
 )
 
