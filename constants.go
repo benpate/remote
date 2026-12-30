@@ -53,3 +53,6 @@ const contentTypeNonStandardJSONText = "text/json"
 
 // contentTypeMaxLength caps how many bytes of a server's Content-Type are quoted into an error message
 const contentTypeMaxLength = 100
+
+// xmlMaxDepth caps how deep a value can be when it is encoded as XML, counting each pointer, field, and list element
+const xmlMaxDepth = 10_000

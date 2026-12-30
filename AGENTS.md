@@ -47,6 +47,16 @@ Reading a stream consumes it, so `RequestBody` stores what it read back into `t.
 
 A body can contain a password or a token, and a detail is uncapped, so neither `RequestBody` nor `assembleRequest` passes `t.body` to `derp.Wrap`. `TestSend_BodyErrorOmitsBody` pins this for each way that encoding can fail.
 
+## Check a value with `isTooDeepForXML` before `xml.Marshal`
+
+`encoding/xml` recurses without a limit, so a value that refers to itself overflows the stack, and `recover` cannot catch that. `encoding/json` returns an error for the same value. `isTooDeepForXML` ([xml.go](xml.go)) follows the fields that `encoding/xml` follows and refuses a path longer than `xmlMaxDepth`. Three rules keep the two in step:
+
+- **Do not follow what `encoding/xml` skips.** A parent pointer tagged `xml:"-"`, an unexported field, and a type with its own `MarshalXML` or `MarshalText` are all safe, and following them would refuse a body that encodes correctly.
+- **Follow an embedded pointer even when it is nil.** `type T struct{ *T }` overflows the stack from its type alone.
+- **A caller's own `MarshalXML` is not checked,** so one that recurses forever still ends the process.
+
+`xml_test.go` pins the first two.
+
 ## `MaxResponseSize` is clamped below `MaxInt64`
 
 `ResponseBody` reads `maxSize+1` bytes so it can tell "at the limit" from "over the limit". A caller passing `math.MaxInt64` to mean "no practical limit" would overflow that into a negative count, and `io.LimitReader` reads NOTHING when N is negative — every response would come back empty, with no error. The `min(maxSize, math.MaxInt64-1)` clamp is important; `TestMaxResponseSize_HugeLimitDoesNotOverflow` pins it.

@@ -100,6 +100,12 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 		ContentTypeRSSXML,
 		ContentTypeAtomXML:
 
+		// RULE: encoding/xml overflows the stack on a value that refers to itself, and that
+		// cannot be recovered. encoding/json detects the same value and returns an error.
+		if isTooDeepForXML(t.body) {
+			return nil, derp.Internal(location, "Request body refers to itself, or is nested too deeply to encode as XML")
+		}
+
 		result, err := xml.Marshal(t.body)
 
 		if err != nil {
