@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/benpate/derp"
 	"github.com/stretchr/testify/require"
@@ -316,4 +317,24 @@ func TestResponseBodyReader_UnaffectedByCallerWrites(t *testing.T) {
 	reread, err := io.ReadAll(tx.ResponseBodyReader())
 	require.NoError(t, err)
 	require.Equal(t, "original", string(reread))
+}
+
+// TestResponse_NilHeader verifies the accessors on a response that has no header map
+func TestResponse_NilHeader(t *testing.T) {
+	tx := New()
+	tx.response = &http.Response{StatusCode: http.StatusOK}
+
+	require.Equal(t, http.Header{}, tx.ResponseHeader())
+	require.Equal(t, "", tx.ResponseContentType())
+}
+
+// TestResponseBody_ReadError verifies that a body that breaks off is reported, with its cause
+func TestResponseBody_ReadError(t *testing.T) {
+	failure := errors.New("connection reset")
+
+	tx := New()
+	tx.response = &http.Response{Body: io.NopCloser(iotest.ErrReader(failure))}
+
+	_, err := tx.ResponseBody()
+	require.ErrorIs(t, err, failure)
 }

@@ -187,3 +187,21 @@ func serve(t *testing.T, status int, contentType string, body string) string {
 	t.Cleanup(server.Close)
 	return server.URL
 }
+
+// TestIsUndecodableResponse_StatusRange verifies that only a 502 that carries a 2xx response counts
+func TestIsUndecodableResponse_StatusRange(t *testing.T) {
+
+	// badGateway returns a 502 that carries a response with the given status
+	badGateway := func(status int) error {
+		httpError := derp.NewHTTPError(nil, &http.Response{StatusCode: status})
+		return derp.Wrap(httpError, "test", "Undecodable", derp.WithBadGateway())
+	}
+
+	require.False(t, IsUndecodableResponse(badGateway(199)))
+	require.True(t, IsUndecodableResponse(badGateway(200)))
+	require.True(t, IsUndecodableResponse(badGateway(299)))
+	require.False(t, IsUndecodableResponse(badGateway(300)))
+
+	// A 502 that carries no response at all is another service's error
+	require.False(t, IsUndecodableResponse(derp.Wrap(errors.New("plain"), "test", "Upstream", derp.WithBadGateway())))
+}

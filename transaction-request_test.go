@@ -1,10 +1,13 @@
 package remote
 
 import (
+	"encoding/xml"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +50,7 @@ func TestRequestURL_LiveSendWithExistingQuery(t *testing.T) {
 	}))
 	defer server.Close()
 
-	err := Get(server.URL + "/items?foo=1").Query("bar", "2").AllowPrivateIPs(true).Send()
+	err := Get(server.URL+"/items?foo=1").Query("bar", "2").AllowPrivateIPs(true).Send()
 	require.NoError(t, err)
 	require.Equal(t, "1", gotFoo)
 	require.Equal(t, "2", gotBar)

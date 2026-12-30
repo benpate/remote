@@ -6,6 +6,7 @@ import (
 	"net"
 	"testing"
 
+	"github.com/benpate/derp"
 	"github.com/stretchr/testify/require"
 )
 
@@ -105,4 +106,34 @@ func TestGuardedDialContext_PreservesInnerDialer(t *testing.T) {
 	_, err := guard(context.Background(), "tcp", "8.8.8.8:443")
 
 	require.ErrorIs(t, err, sentinel)
+}
+
+// TestGuardedDialContext_InvalidAddress verifies that an address with no port never reaches the inner dialer
+func TestGuardedDialContext_InvalidAddress(t *testing.T) {
+
+	inner := func(context.Context, string, string) (net.Conn, error) {
+		t.Error("inner dialer must not be called")
+		return nil, errStubDial
+	}
+
+	_, err := guardedDialContext(inner)(t.Context(), "tcp", "8.8.8.8")
+	require.Error(t, err)
+	require.NotErrorIs(t, err, errStubDial)
+}
+
+// TestPublicIPs_PrivateHostname verifies that a NAME that resolves only to private addresses is a 403
+func TestPublicIPs_PrivateHostname(t *testing.T) {
+	_, err := publicIPs(t.Context(), "localhost")
+	require.True(t, derp.IsForbidden(err))
+}
+
+// TestPublicIPs_LookupFailure verifies that a failed lookup is not a 403, so that a caller still retries it
+func TestPublicIPs_LookupFailure(t *testing.T) {
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := publicIPs(ctx, "unresolvable.invalid")
+	require.Error(t, err)
+	require.False(t, derp.IsForbidden(err))
 }

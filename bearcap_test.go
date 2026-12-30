@@ -2,8 +2,10 @@ package remote
 
 import (
 	"encoding/json"
+	"net/http"
 	"testing"
 
+	"github.com/benpate/derp"
 	"github.com/benpate/redact"
 	"github.com/stretchr/testify/require"
 )
@@ -74,4 +76,18 @@ func errorJSON(t *testing.T, err error) string {
 	encoded, marshalErr := json.Marshal(err)
 	require.NoError(t, marshalErr)
 	return string(encoded)
+}
+
+// TestBearCap_TargetWithQuery verifies that Query adds to the query of the URL inside the BearCap
+func TestBearCap_TargetWithQuery(t *testing.T) {
+	tx := Get("bear:?t=token123&u=http%3A%2F%2Ftarget.com%2Fpath%3Ffoo%3D1").Query("bar", "2")
+	require.NoError(t, tx.assembleBearCap())
+	require.Equal(t, "http://target.com/path?foo=1&bar=2", tx.RequestURL())
+}
+
+// TestBearCap_SendReportsInvalid verifies that Send refuses a BearCap URL that names no target
+func TestBearCap_SendReportsInvalid(t *testing.T) {
+	err := Get("bear:?t=SECRETTOKEN").Send()
+	requireNoSecret(t, err, "SECRETTOKEN")
+	require.Equal(t, http.StatusInternalServerError, derp.ErrorCode(err))
 }

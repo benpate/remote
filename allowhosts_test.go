@@ -163,3 +163,9 @@ func TestAllowHosts_UnparseableURLOmitsURL(t *testing.T) {
 	err := Get("https://[::1?apiKey=SECRETTOKEN").AllowHosts("other.example").validateAllowedHosts()
 	requireNoSecret(t, err, "SECRETTOKEN")
 }
+
+// TestAllowHosts_NilURL verifies that a missing URL never satisfies an allow-list
+func TestAllowHosts_NilURL(t *testing.T) {
+	require.False(t, New().AllowHosts("example.com").hostIsAllowed(nil))
+	require.True(t, New().hostIsAllowed(nil))
+}

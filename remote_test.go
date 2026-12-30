@@ -33,7 +33,11 @@ func TestRequestMethods(t *testing.T) {
 	require.Equal(t, "someurl.com", deleteTxn.url)
 }
 
+// TestGet verifies that Get decodes a JSON list into a slice of structs
 func TestGet(t *testing.T) {
+
+	server := jsonServer(http.StatusOK, `[{"id":1,"name":"Leanne Graham","username":"Bret","email":"Sincere@april.biz"}]`)
+	t.Cleanup(server.Close)
 
 	users := []struct {
 		ID       int
@@ -42,19 +46,13 @@ func TestGet(t *testing.T) {
 		Email    string
 	}{}
 
-	transaction := Get("https://jsonplaceholder.typicode.com/users").
-		Result(&users)
+	require.NoError(t, Get(server.URL).AllowPrivateIPs(true).Result(&users).Send())
 
-	// Get data from a remote server
-	// nolint:errcheck // just a test
-	if err := transaction.Send(); err != nil {
-		derp.Report(err)
-		t.Fail()
-	}
-
-	require.Equal(t, users[0].Name, "Leanne Graham")
-	require.Equal(t, users[0].Username, "Bret")
-	require.Equal(t, users[0].Email, "Sincere@april.biz")
+	require.Len(t, users, 1)
+	require.Equal(t, 1, users[0].ID)
+	require.Equal(t, "Leanne Graham", users[0].Name)
+	require.Equal(t, "Bret", users[0].Username)
+	require.Equal(t, "Sincere@april.biz", users[0].Email)
 }
 
 func TestPost(t *testing.T) {
