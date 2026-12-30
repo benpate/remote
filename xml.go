@@ -50,17 +50,7 @@ func isTooDeepValue(value reflect.Value, depth int) bool {
 	switch value.Kind() {
 
 	case reflect.Slice, reflect.Array:
-
-		// Bytes are written as text, not as a list of elements
-		if value.Type().Elem().Kind() == reflect.Uint8 {
-			return false
-		}
-
-		for index := range value.Len() {
-			if isTooDeepValue(value.Index(index), depth+1) {
-				return true
-			}
-		}
+		return isTooDeepList(value, depth)
 
 	case reflect.Struct:
 		return isTooDeepStruct(value, depth)
@@ -79,6 +69,24 @@ func hasXMLMarshaler(value reflect.Value) bool {
 
 	// The method may be declared on the pointer, which encoding/xml finds when there is an address
 	return value.CanAddr() && canMarshalXML(value.Addr())
+}
+
+// isTooDeepList returns TRUE if any item in a slice or array leads to a path that is longer than
+// xmlMaxDepth levels.
+func isTooDeepList(value reflect.Value, depth int) bool {
+
+	// Bytes are written as text, not as a list of elements
+	if value.Type().Elem().Kind() == reflect.Uint8 {
+		return false
+	}
+
+	for index := range value.Len() {
+		if isTooDeepValue(value.Index(index), depth+1) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // isTooDeepStruct returns TRUE if any field that encoding/xml would write leads to a path that is
@@ -256,20 +264,31 @@ func isEndlessPath(typ reflect.Type, path []reflect.Type) bool {
 
 	// Embedded structs add their fields to this one
 	case reflect.Struct:
+		return isEndlessEmbed(typ, path)
+	}
 
-		for index := range typ.NumField() {
+	return false
+}
 
-			field := typ.Field(index)
+// isEndlessEmbed returns TRUE if any struct that this type embeds leads back to a type in the path.
+func isEndlessEmbed(typ reflect.Type, path []reflect.Type) bool {
 
-			if !isXMLField(field) {
-				continue
-			}
+	for index := range typ.NumField() {
 
-			if embedded, ok := embeddedStructType(field); ok {
-				if isEndlessPath(embedded, path) {
-					return true
-				}
-			}
+		field := typ.Field(index)
+
+		if !isXMLField(field) {
+			continue
+		}
+
+		embedded, ok := embeddedStructType(field)
+
+		if !ok {
+			continue
+		}
+
+		if isEndlessPath(embedded, path) {
+			return true
 		}
 	}
 
