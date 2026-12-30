@@ -1,6 +1,8 @@
 package remote
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -15,6 +17,40 @@ func TestRequestURL_NoQuery(t *testing.T) {
 func TestRequestURL_WithQuery(t *testing.T) {
 	tx := Get("http://example.com/path").Query("a", "1").Query("b", "2")
 	require.Equal(t, "http://example.com/path?a=1&b=2", tx.RequestURL())
+}
+
+func TestRequestURL_AppendsToExistingQuery(t *testing.T) {
+	tx := Get("http://example.com/path?existing=1").Query("a", "2").Query("b", "3")
+	require.Equal(t, "http://example.com/path?existing=1&a=2&b=3", tx.RequestURL())
+}
+
+func TestRequestURL_PreservesFragment(t *testing.T) {
+	tx := Get("http://example.com/path#section").Query("a", "1")
+	require.Equal(t, "http://example.com/path?a=1#section", tx.RequestURL())
+
+	txWithQuery := Get("http://example.com/path?existing=1#section").Query("a", "2")
+	require.Equal(t, "http://example.com/path?existing=1&a=2#section", txWithQuery.RequestURL())
+}
+
+func TestRequestURL_EmptyExistingQuery(t *testing.T) {
+	tx := Get("http://example.com/path?").Query("a", "1")
+	require.Equal(t, "http://example.com/path?a=1", tx.RequestURL())
+}
+
+func TestRequestURL_LiveSendWithExistingQuery(t *testing.T) {
+	var gotFoo, gotBar string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotFoo = r.URL.Query().Get("foo")
+		gotBar = r.URL.Query().Get("bar")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	err := Get(server.URL + "/items?foo=1").Query("bar", "2").AllowPrivateIPs(true).Send()
+	require.NoError(t, err)
+	require.Equal(t, "1", gotFoo)
+	require.Equal(t, "2", gotBar)
 }
 
 func TestRequestBody_String(t *testing.T) {

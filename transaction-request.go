@@ -4,19 +4,34 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net/url"
 
 	"github.com/benpate/derp"
 )
 
 // RequestURL returns the full URL for this request, including query string parameters.
 func (t *Transaction) RequestURL() string {
-	result := t.url
-
-	if len(t.query) > 0 {
-		result += "?" + t.query.Encode()
+	if len(t.query) == 0 {
+		return t.url
 	}
 
-	return result
+	encoded := t.query.Encode()
+
+	parsed, err := url.Parse(t.url)
+
+	if err != nil {
+		return t.url + "?" + encoded
+	}
+
+	// Preserve existing query parameters and any fragment instead of blindly
+	// appending a second "?" or placing query parameters inside the fragment.
+	if parsed.RawQuery != "" {
+		parsed.RawQuery += "&" + encoded
+	} else {
+		parsed.RawQuery = encoded
+	}
+
+	return parsed.String()
 }
 
 // RequestBody returns the serialized body of the request as a slice of bytes.
