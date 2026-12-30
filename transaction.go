@@ -516,7 +516,7 @@ func (t *Transaction) assembleRequest(ctx context.Context) (*http.Request, error
 		body, err := t.RequestBody()
 
 		if err != nil {
-			return nil, derp.Wrap(err, location, "Creating Request Body", t.body, derp.WithInternal())
+			return nil, derp.Wrap(err, location, "Creating Request Body", derp.WithInternal())
 		}
 
 		bodyReader = bytes.NewReader(body)

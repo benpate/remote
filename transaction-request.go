@@ -89,10 +89,11 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 
 		if err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
-			err = derp.Wrap(err, location, "Error Marshalling JSON", t.body, derp.WithInternal())
+			err = derp.Wrap(err, location, "Error Marshalling JSON", derp.WithInternal())
 			return nil, err
 		}
 
+		return result, nil
 
 	case ContentTypeXML,
 		contentTypeNonStandardXMLText,

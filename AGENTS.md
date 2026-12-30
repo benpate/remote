@@ -43,6 +43,10 @@ Reading a stream consumes it, so `RequestBody` stores what it read back into `t.
 
 `MarshalMap` returns the transaction's own `header`, `query`, and `form` maps, so read them and do not write to them. `UnmarshalMap` clones each one, because `convert` returns its argument unchanged when the type already matches, and a restored transaction would otherwise write into its source. `TestUnmarshalMap_LeavesTheSourceAlone` pins this. An `UnmarshalJSON` error never carries its input, because the serialized headers can contain an `Authorization` value.
 
+## A request body error never carries the body
+
+A body can contain a password or a token, and a detail is uncapped, so neither `RequestBody` nor `assembleRequest` passes `t.body` to `derp.Wrap`. `TestSend_BodyErrorOmitsBody` pins this for each way that encoding can fail.
+
 ## `MaxResponseSize` is clamped below `MaxInt64`
 
 `ResponseBody` reads `maxSize+1` bytes so it can tell "at the limit" from "over the limit". A caller passing `math.MaxInt64` to mean "no practical limit" would overflow that into a negative count, and `io.LimitReader` reads NOTHING when N is negative — every response would come back empty, with no error. The `min(maxSize, math.MaxInt64-1)` clamp is important; `TestMaxResponseSize_HugeLimitDoesNotOverflow` pins it.

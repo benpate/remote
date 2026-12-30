@@ -1,12 +1,16 @@
 package remote
 
 import (
+	"errors"
+	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/benpate/derp"
 	"github.com/stretchr/testify/require"
 )
 
@@ -243,3 +247,150 @@ var errSendTest = errTestRemote("synthetic option error")
 type errTestRemote string
 
 func (e errTestRemote) Error() string { return string(e) }
+
+// TestSend_SuccessStatusRange verifies that every 2xx is a success, and that its neighbors are not
+func TestSend_SuccessStatusRange(t *testing.T) {
+
+	check := func(status int, isSuccess bool) {
+		t.Helper()
+
+		ts := jsonServer(status, `{}`)
+		defer ts.Close()
+
+		err := Get(ts.URL).AllowPrivateIPs(true).Send()
+		require.Equal(t, isSuccess, err == nil, "status %d", status)
+	}
+
+	check(200, true)
+	check(299, true)
+	check(300, false)
+}
+
+// TestSend_FailureObjectKeepsStatus verifies that decoding an error document leaves the server's code in place
+func TestSend_FailureObjectKeepsStatus(t *testing.T) {
+
+	ts := jsonServer(404, `{"error":"not found"}`)
+	defer ts.Close()
+
+	failure := map[string]any{}
+	err := Get(ts.URL).AllowPrivateIPs(true).Error(&failure).Send()
+
+	require.Equal(t, http.StatusNotFound, derp.ErrorCode(err))
+	require.Equal(t, "not found", failure["error"])
+}
+
+// TestSend_UnparseableFailureIsInternal verifies that an error document that does not decode is a 500
+func TestSend_UnparseableFailureIsInternal(t *testing.T) {
+
+	ts := jsonServer(400, "not json")
+	defer ts.Close()
+
+	failure := map[string]any{}
+	err := Get(ts.URL).AllowPrivateIPs(true).Error(&failure).Send()
+
+	require.Equal(t, http.StatusInternalServerError, derp.ErrorCode(err))
+}
+
+// TestSend_RedirectCap verifies exactly how many requests a redirect loop is allowed
+func TestSend_RedirectCap(t *testing.T) {
+
+	requests := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		http.Redirect(w, r, "/again", http.StatusFound)
+	}))
+	defer ts.Close()
+
+	require.Error(t, Get(ts.URL).AllowPrivateIPs(true).Send())
+	require.Equal(t, maxRedirects, requests)
+}
+
+// TestSend_InvalidMethod verifies that a method that is not an HTTP token is refused
+func TestSend_InvalidMethod(t *testing.T) {
+	err := New().Method("BAD METHOD").URL("http://example.com").Send()
+	require.Error(t, err)
+	require.Equal(t, http.StatusInternalServerError, derp.ErrorCode(err))
+}
+
+// TestSend_NilBodies verifies that a response with no body is safe on each path that closes one
+func TestSend_NilBodies(t *testing.T) {
+
+	// A hook that refuses the request while also returning a response with no body
+	refuse := Option{
+		ModifyRequest: func(*Transaction, *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK}, errSendTest
+		},
+	}
+	require.ErrorIs(t, Get("http://example.com").With(refuse).Send(), errSendTest)
+
+	// A substituted response with no body, then a hook that fails
+	replace := Option{
+		ModifyRequest: func(*Transaction, *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK}, nil
+		},
+		AfterRequest: func(*Transaction, *http.Response) error {
+			return errSendTest
+		},
+	}
+	require.ErrorIs(t, Get("http://example.com").With(replace).Send(), errSendTest)
+}
+
+// TestSend_ModifyRequestResponseWithoutBody verifies that a substituted response with a nil Body reads as empty
+func TestSend_ModifyRequestResponseWithoutBody(t *testing.T) {
+
+	// substitute answers every request with the given status and no body
+	substitute := func(status int) Option {
+		return Option{
+			ModifyRequest: func(*Transaction, *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: status}, nil
+			},
+		}
+	}
+
+	// A success leaves an empty result
+	result := "unchanged"
+	tx := Get("http://example.com").With(substitute(http.StatusNoContent)).Result(&result)
+	require.NoError(t, tx.Send())
+	require.Equal(t, "", result)
+
+	body, err := tx.ResponseBody()
+	require.NoError(t, err)
+	require.Empty(t, body)
+
+	// A failure still reports its own status
+	err = Get("http://example.com").With(substitute(http.StatusNotFound)).Send()
+	require.Equal(t, http.StatusNotFound, derp.ErrorCode(err))
+}
+
+// TestSend_BodyErrorOmitsBody verifies that a body that cannot be encoded is reported without its contents
+func TestSend_BodyErrorOmitsBody(t *testing.T) {
+
+	const secret = "SECRETTOKEN"
+
+	// NaN has no JSON form, and a map has no XML form, so every encoder refuses this body
+	body := map[string]any{"password": secret, "score": math.NaN()}
+
+	// requireNoDetail reads each detail in the chain, because derp's JSON form hides one that JSON
+	// cannot encode, and derp-mongo stores it anyway
+	requireNoDetail := func(t *testing.T, err error) {
+		t.Helper()
+		requireNoSecret(t, err, secret)
+
+		for ; err != nil; err = errors.Unwrap(err) {
+			require.NotContains(t, fmt.Sprintf("%+v", derp.Details(err)), secret)
+		}
+	}
+
+	check := func(name string, tx *Transaction) {
+		t.Helper()
+		t.Run(name, func(t *testing.T) {
+			_, err := tx.RequestBody()
+			requireNoDetail(t, err)
+			requireNoDetail(t, tx.Send())
+		})
+	}
+
+	check("json", Post("http://example.com").JSON(body))
+	check("xml", Post("http://example.com").XML(body))
+	check("unsupported type", Post("http://example.com").ContentType("application/octet-stream").JSON(body))
+}
