@@ -151,7 +151,8 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 
 	// RULE: Writing through a nil pointer panics
 	if isNil(result) {
-		return derp.Internal(location, "Result must not be a nil pointer")
+		httpError := derp.NewHTTPError(t.request, t.response)
+		return derp.Wrap(httpError, location, "Result must not be a nil pointer", derp.WithInternal())
 	}
 
 	// If we have a reader/string/byte array, then just read the body straight into it.

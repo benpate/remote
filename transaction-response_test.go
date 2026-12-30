@@ -349,6 +349,11 @@ func TestDecodeResponseBody_NilPointer(t *testing.T) {
 		require.True(t, derp.IsInternal(err), name)
 		require.False(t, IsUndecodableResponse(err), name)
 		require.ErrorContains(t, err, "nil pointer", name)
+
+		// The error includes the response that arrived
+		var httpError derp.HTTPError
+		require.ErrorAs(t, err, &httpError, name)
+		require.Equal(t, http.StatusOK, httpError.Response.StatusCode, name)
 	}
 
 	check("string", ContentTypePlain, (*string)(nil))
