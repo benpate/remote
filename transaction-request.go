@@ -44,6 +44,12 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 	switch typedValue := t.body.(type) {
 
 	case io.Reader:
+
+		// RULE: Reading from a nil pointer panics
+		if isNil(typedValue) {
+			return nil, derp.Internal(location, "Request body must not be a nil io.Reader")
+		}
+
 		result, err := io.ReadAll(typedValue)
 
 		if err != nil {

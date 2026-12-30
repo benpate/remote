@@ -149,6 +149,11 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 		return nil
 	}
 
+	// RULE: Writing through a nil pointer panics
+	if isNil(result) {
+		return derp.Internal(location, "Result must not be a nil pointer")
+	}
+
 	// If we have a reader/string/byte array, then just read the body straight into it.
 	switch result := result.(type) {
 

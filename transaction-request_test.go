@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"github.com/benpate/derp"
 	"github.com/stretchr/testify/require"
 )
 
@@ -235,4 +237,20 @@ func TestRequestBody_XMLNil(t *testing.T) {
 	body, err := Post("http://example.com").XML(nil).RequestBody()
 	require.NoError(t, err)
 	require.Empty(t, body)
+}
+
+// TestRequestBody_NilReader verifies that a nil pointer passed as a reader returns an error
+func TestRequestBody_NilReader(t *testing.T) {
+
+	check := func(name string, tx *Transaction) {
+		t.Helper()
+
+		result, err := tx.RequestBody()
+		require.True(t, derp.IsInternal(err), name)
+		require.ErrorContains(t, err, "nil io.Reader", name)
+		require.Nil(t, result, name)
+	}
+
+	check("JSON", Post("https://example.com").JSON((*bytes.Buffer)(nil)))
+	check("XML", Post("https://example.com").XML((*strings.Reader)(nil)))
 }

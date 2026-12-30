@@ -338,3 +338,41 @@ func TestResponseBody_ReadError(t *testing.T) {
 	_, err := tx.ResponseBody()
 	require.ErrorIs(t, err, failure)
 }
+
+// TestDecodeResponseBody_NilPointer verifies that a nil pointer returns an error for every kind of result
+func TestDecodeResponseBody_NilPointer(t *testing.T) {
+
+	check := func(name string, contentType string, result any) {
+		t.Helper()
+
+		err := newResponseTransaction(200, contentType, "{}").decodeResponseBody([]byte("{}"), result)
+		require.True(t, derp.IsInternal(err), name)
+		require.False(t, IsUndecodableResponse(err), name)
+		require.ErrorContains(t, err, "nil pointer", name)
+	}
+
+	check("string", ContentTypePlain, (*string)(nil))
+	check("bytes", ContentTypePlain, (*[]byte)(nil))
+	check("writer", ContentTypePlain, (*bytes.Buffer)(nil))
+	check("JSON", ContentTypeJSON, (*struct{})(nil))
+	check("XML", ContentTypeXML, (*struct{})(nil))
+	check("HTML", ContentTypeHTML, (*struct{})(nil))
+}
+
+// TestSend_NilErrorTarget verifies that a nil Error target does not affect a successful request
+func TestSend_NilErrorTarget(t *testing.T) {
+
+	server := jsonServer(http.StatusOK, `{"name":"value"}`)
+	t.Cleanup(server.Close)
+
+	var result map[string]string
+
+	err := Get(server.URL).
+		AllowPrivateIPs(true).
+		Result(&result).
+		Error((*string)(nil)).
+		Send()
+
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"name": "value"}, result)
+}
