@@ -2,6 +2,7 @@ package remote
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 
 	"github.com/benpate/derp"
@@ -22,12 +23,13 @@ func (t *Transaction) UnmarshalJSON(data []byte) error {
 
 	value := make(map[string]any)
 
+	// RULE: Neither error carries the input, because its headers can contain a credential
 	if err := json.Unmarshal(data, &value); err != nil {
-		return derp.Wrap(err, location, "Error unmarshalling JSON", data)
+		return derp.Wrap(err, location, "Error unmarshalling JSON")
 	}
 
 	if err := t.UnmarshalMap(value); err != nil {
-		return derp.Wrap(err, location, "Error unmarshalling map", value)
+		return derp.Wrap(err, location, "Error unmarshalling map")
 	}
 
 	// Reconstituted, just add water
@@ -69,11 +71,18 @@ func (t *Transaction) UnmarshalMap(value map[string]any) error {
 
 	t.method = convert.String(value["method"])
 	t.url = convert.String(value["url"])
-	t.query = convert.URLValues(value["query"])
-	t.form = convert.URLValues(value["form"])
 	t.body = convert.String(value["body"])
-	t.header = convert.MapOfString(value["header"])
-	t.header["Date"] = convert.String(value["date"])
+
+	// RULE: Copy each map, because convert returns the caller's own map when the type already matches
+	t.query = convert.URLValues(value["query"]).Clone()
+	t.form = convert.URLValues(value["form"]).Clone()
+	t.header = make(map[string]string)
+	maps.Copy(t.header, convert.MapOfString(value["header"]))
+
+	// An empty value would be sent as a blank "Date" header, so only a real date is restored
+	if date := convert.String(value["date"]); date != "" {
+		t.header["Date"] = date
+	}
 
 	return nil
 }

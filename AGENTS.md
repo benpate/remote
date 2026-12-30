@@ -39,6 +39,10 @@ A bare entry (`"example.com"`) matches any port; an entry with a port (`"example
 
 Reading a stream consumes it, so `RequestBody` stores what it read back into `t.body`. Without that, the SECOND caller gets an empty body and no error — and there is more than one caller: `MarshalMap` (used to log or queue a transaction) reads the body, and so does `assembleRequest`. Marshalling a transaction for a log line before sending it would otherwise send an empty request. `TestRequestBody_ReaderIsRepeatable` pins this.
 
+## `MarshalMap` shares its maps, and `UnmarshalMap` copies them
+
+`MarshalMap` returns the transaction's own `header`, `query`, and `form` maps, so read them and do not write to them. `UnmarshalMap` clones each one, because `convert` returns its argument unchanged when the type already matches, and a restored transaction would otherwise write into its source. `TestUnmarshalMap_LeavesTheSourceAlone` pins this. An `UnmarshalJSON` error never carries its input, because the serialized headers can contain an `Authorization` value.
+
 ## `MaxResponseSize` is clamped below `MaxInt64`
 
 `ResponseBody` reads `maxSize+1` bytes so it can tell "at the limit" from "over the limit". A caller passing `math.MaxInt64` to mean "no practical limit" would overflow that into a negative count, and `io.LimitReader` reads NOTHING when N is negative — every response would come back empty, with no error. The `min(maxSize, math.MaxInt64-1)` clamp is important; `TestMaxResponseSize_HugeLimitDoesNotOverflow` pins it.
