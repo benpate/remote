@@ -57,6 +57,14 @@ A body can contain a password or a token, and a detail is uncapped, so neither `
 
 `xml_test.go` pins the first two.
 
+## Check a result with `isEndlessForXML` before `xml.Unmarshal`
+
+`encoding/xml` limits the depth of a document, but it takes some steps without reading any of it: it flattens embedded structs, and it follows pointers and slices to the value inside. A type that returns to itself by those steps alone, such as `type T struct{ *T }` or `type Tree []Tree`, overflows the stack or loops forever. `encoding/json` decodes both types, and the server chooses the content type, so a caller who expects JSON is exposed too. `isEndlessForXML` checks the type of the result, not its value:
+
+- **A type that refers to itself through a named field is safe,** because each level needs another element. Lists and trees such as `struct{ Children []Node }` must still decode.
+- **An unsafe type is refused wherever it appears,** even in a field that this document does not name.
+- **A pointer that the caller already put inside an interface field is not checked.** Only an interface that is the result itself is.
+
 ## Middleware that returns nil keeps the base transport
 
 `http.Client` treats a nil `Transport` as `http.DefaultTransport`, which has no private-IP guard. `buildClient` therefore ignores a nil result from `WithRoundTripper`, including a nil pointer inside the interface. `TestBuildClient_NilMiddlewareKeepsTheGuard` pins this.

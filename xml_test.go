@@ -2,6 +2,10 @@ package remote
 
 import (
 	"encoding/xml"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/benpate/derp"
@@ -118,6 +122,47 @@ type xmlDerivedWord struct {
 	XMLWord
 	xmlPrivateWord
 	*XMLTitle
+}
+
+// xmlSelfSlice is a slice that contains itself
+type xmlSelfSlice []xmlSelfSlice
+
+// xmlSelfPointerSlice is a slice that contains pointers to itself
+type xmlSelfPointerSlice []*xmlSelfPointerSlice
+
+// XMLMutualOne embeds a type that embeds it
+type XMLMutualOne struct {
+	*XMLMutualTwo
+}
+
+// XMLMutualTwo embeds a type that embeds it
+type XMLMutualTwo struct {
+	*XMLMutualOne
+}
+
+// xmlSkipsSelf has a field that encoding/xml does not read
+type xmlSkipsSelf struct {
+	Name string       `xml:"name"`
+	Skip xmlSelfSlice `xml:"-"`
+	skip xmlSelfSlice
+}
+
+// xmlUnmarshalerSlice contains itself, and has a method that reads it from XML
+type xmlUnmarshalerSlice []xmlUnmarshalerSlice
+
+// UnmarshalXML adds one empty item for each element
+func (value *xmlUnmarshalerSlice) UnmarshalXML(decoder *xml.Decoder, _ xml.StartElement) error {
+	*value = append(*value, nil)
+	return decoder.Skip()
+}
+
+// xmlTextUnmarshalerSlice contains itself, and has a method that reads it from text
+type xmlTextUnmarshalerSlice []xmlTextUnmarshalerSlice
+
+// UnmarshalText replaces the value with one empty item
+func (value *xmlTextUnmarshalerSlice) UnmarshalText([]byte) error {
+	*value = xmlTextUnmarshalerSlice{nil}
+	return nil
 }
 
 /******************************************
@@ -240,4 +285,107 @@ func TestIsTooDeepForXML_Limit(t *testing.T) {
 func TestIsTooDeepForXML_Nil(t *testing.T) {
 	require.False(t, isTooDeepForXML(nil))
 	require.False(t, isTooDeepForXML((*xmlNode)(nil)))
+}
+
+// TestDecodeResponseBody_XMLEndless verifies that a type that encoding/xml cannot decode returns an error
+func TestDecodeResponseBody_XMLEndless(t *testing.T) {
+
+	const body = `<a k="1"><item/></a>`
+
+	check := func(name string, result any) {
+		t.Helper()
+
+		err := newResponseTransaction(http.StatusOK, ContentTypeXML, body).decodeResponseBody([]byte(body), result)
+		require.True(t, derp.IsInternal(err), name)
+		require.ErrorContains(t, err, "refers to itself", name)
+
+		// The error includes the response that arrived
+		var httpError derp.HTTPError
+		require.ErrorAs(t, err, &httpError, name)
+		require.Equal(t, http.StatusOK, httpError.Response.StatusCode, name)
+	}
+
+	check("embeds itself", new(xmlSelfEmbedded))
+	check("embeds only itself", new(XMLOnlyItself))
+	check("embeds a type that embeds it", new(XMLMutualOne))
+	check("list of a type that embeds itself", new([]xmlSelfEmbedded))
+	check("pointer to a type that embeds itself", new(*xmlSelfEmbedded))
+	check("slice of itself", new(xmlSelfSlice))
+	check("slice of pointers to itself", new(xmlSelfPointerSlice))
+
+	// These are safe until the document names the field, and the server decides that
+	check("field", new(struct {
+		Item xmlSelfSlice `xml:"item"`
+	}))
+	check("attribute", new(struct {
+		Key xmlSelfSlice `xml:"k,attr"`
+	}))
+	check("pointer that points to itself", new(struct {
+		Item xmlPointer `xml:"item"`
+	}))
+
+	var result any = new(xmlSelfSlice)
+	check("inside an interface", &result)
+}
+
+// TestSend_XMLEndless verifies that a server cannot crash a caller who expected JSON
+func TestSend_XMLEndless(t *testing.T) {
+
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		response.Header().Set(ContentType, request.URL.Query().Get("type"))
+		_, _ = response.Write([]byte(request.URL.Query().Get("body"))) // a failed write fails the test below
+	}))
+	t.Cleanup(server.Close)
+
+	var result xmlSelfSlice
+
+	send := func(contentType string, body string) error {
+		return Get(server.URL).
+			AllowPrivateIPs(true).
+			Query("type", contentType).
+			Query("body", body).
+			Result(&result).
+			Send()
+	}
+
+	require.NoError(t, send(ContentTypeJSON, "[[],[[]]]"))
+	require.Len(t, result, 2)
+
+	require.ErrorContains(t, errors.Unwrap(errors.Unwrap(send(ContentTypeXML, "<a/>"))), "refers to itself")
+}
+
+// TestDecodeResponseBody_XMLStillDecodes verifies that a type that refers to itself safely is not refused
+func TestDecodeResponseBody_XMLStillDecodes(t *testing.T) {
+
+	const body = `<a><name>one</name><next><name>two</name></next><child><child></child></child></a>`
+
+	check := func(name string, expected any, actual any) {
+		t.Helper()
+
+		require.NoError(t, xml.Unmarshal([]byte(body), expected), name)
+
+		err := newResponseTransaction(http.StatusOK, ContentTypeXML, body).decodeResponseBody([]byte(body), actual)
+		require.NoError(t, err, name)
+		require.Equal(t, expected, actual, name)
+		require.NotZero(t, reflect.ValueOf(actual).Elem().Interface(), name)
+	}
+
+	check("linked list", new(xmlNode), new(xmlNode))
+	check("pointer to a linked list", new(*xmlNode), new(*xmlNode))
+	check("tree", new(xmlTree), new(xmlTree))
+	check("list of trees", new([]xmlTree), new([]xmlTree))
+	check("embedded struct", new(xmlDerived), new(xmlDerived))
+	check("embedded pointer", new(xmlDerivedPointer), new(xmlDerivedPointer))
+	check("fields that are not read", &xmlSkipsSelf{skip: xmlSelfSlice{}}, &xmlSkipsSelf{skip: xmlSelfSlice{}})
+	check("UnmarshalXML", new(xmlUnmarshalerSlice), new(xmlUnmarshalerSlice))
+	check("UnmarshalXML inside a list", new([]xmlUnmarshalerSlice), new([]xmlUnmarshalerSlice))
+	check("UnmarshalText", new(xmlTextUnmarshalerSlice), new(xmlTextUnmarshalerSlice))
+}
+
+// TestIsEndlessForXML_Nil verifies that a result with no type is left for encoding/xml to refuse
+func TestIsEndlessForXML_Nil(t *testing.T) {
+	require.False(t, isEndlessForXML(nil))
+	require.False(t, isEndlessForXML(xmlSelfSlice{}))
+	require.False(t, isEndlessForXML((*xmlSelfSlice)(nil)))
+	require.False(t, isEndlessForXML(new(any)))
 }

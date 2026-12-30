@@ -194,6 +194,13 @@ func (t *Transaction) decodeResponseBody(body []byte, result any) error {
 		ContentTypeRSSXML,
 		ContentTypeAtomXML:
 
+		// RULE: encoding/xml overflows the stack on some types that refer to themselves, and that
+		// cannot be recovered. The server chooses the content type, so any result can arrive here.
+		if isEndlessForXML(result) {
+			httpError := derp.NewHTTPError(t.request, t.response)
+			return derp.Wrap(httpError, location, "Result has a type that refers to itself, which cannot be decoded from XML", derp.WithInternal())
+		}
+
 		// Parse the result and return to the caller.
 		if err := xml.Unmarshal(body, result); err != nil {
 			err = derp.WrapHTTPError(err, t.request, t.response)
