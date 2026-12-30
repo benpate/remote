@@ -110,7 +110,7 @@ func (t *Transaction) Header(name string, value string) *Transaction {
 	return t
 }
 
-// Accept sets the Content-Type header of the HTTP request.
+// Accept sets the Accept header of the HTTP request, listing the content types in order of preference.
 func (t *Transaction) Accept(contentTypes ...string) *Transaction {
 
 	switch len(contentTypes) {
@@ -157,7 +157,7 @@ func (t *Transaction) UserAgent(value string) *Transaction {
 	return t.Header(UserAgent, value)
 }
 
-// Query sets a name/value pair in the URL query string.
+// Query adds a name/value pair to the URL query string, keeping any earlier value with the same name.
 func (t *Transaction) Query(name string, value string) *Transaction {
 
 	// RULE: Writing to a nil map panics, and a Transaction that did not come from New has no map
@@ -257,8 +257,8 @@ func (t *Transaction) MaxResponseSize(bytes int64) *Transaction {
 	return t
 }
 
-// WithContext attaches a context to the transaction, used to cancel the request
-// or apply a deadline.
+// WithContext attaches a context to the transaction, used to cancel the request or to apply a
+// deadline shorter than the one-minute limit on every request.
 func (t *Transaction) WithContext(ctx context.Context) *Transaction {
 
 	// buildClient applies defaultTimeout to the http.Client regardless, so a context can

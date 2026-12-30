@@ -32,6 +32,11 @@ One acts on the response:
 
 * **`TruncateResponse(maxBytes)`** — reads no more than `maxBytes` of the response body and drops the rest without an error. The transaction's own `MaxResponseSize` reports an oversized body as an error; use this one when the status code is all that matters, such as a webhook or an inbox delivery that must not be retried because its answer was long.
 
+Two configure the transaction itself:
+
+* **`WithContext(ctx)`** — applies a context, for cancellation or for a deadline shorter than the one-minute limit on every request. Build it for each request, because a context stored on a long-lived client fails every request once it expires.
+* **`WithRoundTripper(wrap)`** — wraps the base transport with your own middleware, which must delegate to `next` to keep the private-IP guard.
+
 And one mocks the network entirely:
 
 * **`TestServer(hostname, fs.FS)`** — intercepts requests for a given hostname and serves canned responses from a filesystem, so tests never touch the real network. See below.

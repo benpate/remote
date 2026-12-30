@@ -17,7 +17,7 @@ Inspired by [Brandon Romano's Wrecker](https://github.com/BrandonRomano/wrecker)
 ```go
 // Structure to read the remote data into
 users := []struct {
-    ID       string
+    ID       int
     Name     string
     Username string
     Email    string
@@ -80,7 +80,7 @@ Remote is built for calling untrusted, user-supplied URLs safely. These guards a
 * **A refusal is a 403.** A request that the private-IP guard or the allow-list refuses, on the first address or on a redirect, fails with a 403, so a caller that retries server errors does not retry it. A request that reached no server for any other reason, such as a refused connection, a DNS failure, or a timeout, fails with a 500.
 * **Response size is capped** at 1GB by default, preventing a hostile server from exhausting memory. Tune it with `.MaxResponseSize(n)`.
 * **Redirects are capped** at 5 hops.
-* **Requests are time-bounded.** Without a context, a one-minute timeout applies. Supply your own deadline or cancellation with `.WithContext(ctx)`.
+* **Requests are time-bounded.** Every request has a one-minute limit. Use `.WithContext(ctx)` to cancel a request or to give it a shorter deadline; a context cannot extend the limit.
 
 ```go
 err := remote.Get(userSuppliedURL).
