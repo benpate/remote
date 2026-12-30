@@ -90,6 +90,11 @@ func (t *Transaction) responseBody() ([]byte, error) {
 		return []byte{}, derp.Internal(location, "Response object is nil")
 	}
 
+	// RULE: A response substituted by a hook may have no body, and reading a nil Body panics
+	if t.response.Body == nil {
+		return []byte{}, nil
+	}
+
 	// Determine the maximum number of bytes to read (falling back to the default).
 	maxSize := t.maxResponseSize
 	if maxSize <= 0 {
