@@ -15,6 +15,8 @@ import (
 // TestServer is a remote.Option that mocks requests for a specific hostname.
 func TestServer(hostname string, filesystem fs.FS) remote.Option {
 
+	const location = "remote.options.TestServer"
+
 	// errorResponse just simplifies error handling in the actual option.
 	errorResponse := func(request *http.Request, err error) *http.Response {
 
@@ -36,6 +38,11 @@ func TestServer(hostname string, filesystem fs.FS) remote.Option {
 			// Only match requests for the specified hostname
 			if request.URL.Hostname() != hostname {
 				return nil, nil
+			}
+
+			// RULE: Opening a file on a nil filesystem panics
+			if filesystem == nil {
+				return nil, derp.Internal(location, "Filesystem must not be nil")
 			}
 
 			// Locate the file using the URL path

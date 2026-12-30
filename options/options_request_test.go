@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/benpate/derp"
 	"github.com/benpate/remote"
 	"github.com/stretchr/testify/require"
 )
@@ -168,4 +169,15 @@ func TestTestServer_Integration(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, "mocky", result["name"])
+}
+
+// TestTestServer_NilFilesystem verifies that a nil filesystem refuses the request
+func TestTestServer_NilFilesystem(t *testing.T) {
+
+	err := remote.Get("https://example.com/file").
+		With(TestServer("example.com", nil)).
+		Send()
+
+	require.Error(t, err)
+	require.Contains(t, derp.RootMessage(err), "Filesystem must not be nil")
 }
