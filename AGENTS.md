@@ -65,6 +65,13 @@ A body can contain a password or a token, and a detail is uncapped, so neither `
 - **An unsafe type is refused wherever it appears,** even in a field that this document does not name.
 - **A pointer that the caller already put inside an interface field is not checked.** Only an interface that is the result itself is.
 
+## Two kinds of panic are accepted
+
+These are recorded exceptions to the rule that no Go code may panic. Do not report them again.
+
+- **A method called on a nil `*Transaction`.** `New`, `Get`, and the other constructors do not return nil, the zero value works, and a chained method has no error to return.
+- **A panic inside a value that the caller supplied.** Examples are a struct that wraps a nil `io.Reader`, a nil pointer to a custom `fs.FS`, and a `MarshalJSON` method that panics. `remote` guards against a nil body, result, or middleware, and cannot see inside the caller's own type.
+
 ## Middleware that returns nil keeps the base transport
 
 `http.Client` treats a nil `Transport` as `http.DefaultTransport`, which has no private-IP guard. `buildClient` therefore ignores a nil result from `WithRoundTripper`, including a nil pointer inside the interface. `TestBuildClient_NilMiddlewareKeepsTheGuard` pins this.
