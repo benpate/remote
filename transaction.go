@@ -471,7 +471,12 @@ func (t *Transaction) buildClient() *http.Client {
 
 	// ...then layer this transaction's caller-supplied middleware on top, if any.
 	if t.roundTripper != nil {
-		transport = t.roundTripper(transport)
+
+		// RULE: Ignore a nil result. The http.Client would replace it with http.DefaultTransport,
+		// which has no private-IP guard.
+		if wrapped := t.roundTripper(transport); !isNil(wrapped) {
+			transport = wrapped
+		}
 	}
 
 	return &http.Client{

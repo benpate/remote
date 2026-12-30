@@ -57,6 +57,10 @@ A body can contain a password or a token, and a detail is uncapped, so neither `
 
 `xml_test.go` pins the first two.
 
+## Middleware that returns nil keeps the base transport
+
+`http.Client` treats a nil `Transport` as `http.DefaultTransport`, which has no private-IP guard. `buildClient` therefore ignores a nil result from `WithRoundTripper`, including a nil pointer inside the interface. `TestBuildClient_NilMiddlewareKeepsTheGuard` pins this.
+
 ## `MaxResponseSize` is clamped below `MaxInt64`
 
 `ResponseBody` reads `maxSize+1` bytes so it can tell "at the limit" from "over the limit". A caller passing `math.MaxInt64` to mean "no practical limit" would overflow that into a negative count, and `io.LimitReader` reads NOTHING when N is negative — every response would come back empty, with no error. The `min(maxSize, math.MaxInt64-1)` clamp is important; `TestMaxResponseSize_HugeLimitDoesNotOverflow` pins it.

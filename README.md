@@ -109,7 +109,7 @@ See the [options README](options/README.md) for the full list. An `Option` expos
 
 ## Custom Transport
 
-`.WithRoundTripper(...)` wraps the SSRF-hardened base transport with your own middleware (for caching, instrumentation, custom headers, etc.). Your middleware receives the base transport as `next` and **must delegate to it** to perform the request — keeping the private-IP guard underneath.
+`.WithRoundTripper(...)` wraps the SSRF-hardened base transport with your own middleware (for caching, instrumentation, custom headers, etc.). Your middleware receives the base transport as `next` and **must delegate to it** to perform the request — keeping the private-IP guard underneath. If your function returns nil, the request uses the base transport.
 
 ```go
 err := remote.Get("https://example.com").
