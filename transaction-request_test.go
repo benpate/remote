@@ -139,8 +139,8 @@ func TestRequestBody_JSONError(t *testing.T) {
 }
 
 func TestRequestBody_UnsupportedContentType(t *testing.T) {
-	// XML content type is not handled by RequestBody's marshaller switch
-	tx := Post("http://example.com").ContentType(ContentTypeXML)
+	// This content type is not handled by RequestBody's marshaller switch
+	tx := Post("http://example.com").ContentType("application/octet-stream")
 	_, err := tx.RequestBody()
 	require.Error(t, err)
 }
@@ -157,4 +157,79 @@ func TestBody_DoesNotOverrideContentType(t *testing.T) {
 	// If a content type is already set, Body() should not override it
 	tx := Post("http://example.com").ContentType(ContentTypeJSON).Body("text")
 	require.Equal(t, ContentTypeJSON, tx.header[ContentType])
+}
+
+// TestRequestURL_RepeatedName verifies that Query adds to a name already in the URL, and does not replace it
+func TestRequestURL_RepeatedName(t *testing.T) {
+	tx := Get("http://example.com/path?a=1").Query("a", "2")
+	require.Equal(t, "http://example.com/path?a=1&a=2", tx.RequestURL())
+}
+
+// TestRequestURL_KeepsExistingQueryVerbatim verifies that the URL's own query is not reordered or re-encoded
+func TestRequestURL_KeepsExistingQueryVerbatim(t *testing.T) {
+	tx := Get("http://example.com/path?z=1&b=x%20y&sig=a+b").Query("a", "2")
+	require.Equal(t, "http://example.com/path?z=1&b=x%20y&sig=a+b&a=2", tx.RequestURL())
+}
+
+// TestRequestURL_Unparseable verifies that a URL that does not parse is still returned with its query
+func TestRequestURL_Unparseable(t *testing.T) {
+	tx := Get("http://example.com/%zz").Query("a", "1")
+	require.Equal(t, "http://example.com/%zz?a=1", tx.RequestURL())
+}
+
+// TestRequestBody_ReaderError verifies that a reader that fails is reported, with its cause
+func TestRequestBody_ReaderError(t *testing.T) {
+	failure := errors.New("reader failed")
+
+	tx := New()
+	tx.body = iotest.ErrReader(failure)
+
+	_, err := tx.RequestBody()
+	require.ErrorIs(t, err, failure)
+}
+
+// TestRequestBody_XML verifies that a value is encoded under each XML content type, and decodes back unchanged
+func TestRequestBody_XML(t *testing.T) {
+
+	type person struct {
+		XMLName xml.Name `xml:"person"`
+		Name    string   `xml:"name"`
+	}
+
+	// XML sets the standard content type when there is none
+	tx := Post("http://example.com").XML(person{Name: "Sarah & <Co>"})
+	require.Equal(t, ContentTypeXML, tx.header[ContentType])
+
+	for _, contentType := range []string{ContentTypeXML, "text/xml", ContentTypeRSSXML, ContentTypeAtomXML} {
+
+		body, err := tx.ContentType(contentType).RequestBody()
+		require.NoError(t, err, contentType)
+		require.Equal(t, "<person><name>Sarah &amp; &lt;Co&gt;</name></person>", string(body), contentType)
+
+		var decoded person
+		require.NoError(t, xml.Unmarshal(body, &decoded), contentType)
+		require.Equal(t, "Sarah & <Co>", decoded.Name, contentType)
+	}
+}
+
+// TestRequestBody_XMLString verifies that text that is already encoded is sent as it is
+func TestRequestBody_XMLString(t *testing.T) {
+	body, err := Post("http://example.com").XML("<a>1</a>").RequestBody()
+	require.NoError(t, err)
+	require.Equal(t, "<a>1</a>", string(body))
+}
+
+// TestRequestBody_XMLError verifies that a value with no XML form is an error, and not a panic
+func TestRequestBody_XMLError(t *testing.T) {
+	for _, value := range []any{make(chan int), map[string]string{"a": "1"}, func() {}} {
+		_, err := Post("http://example.com").XML(value).RequestBody()
+		require.Error(t, err, "%T", value)
+	}
+}
+
+// TestRequestBody_XMLNil verifies that an XML request with no value has an empty body
+func TestRequestBody_XMLNil(t *testing.T) {
+	body, err := Post("http://example.com").XML(nil).RequestBody()
+	require.NoError(t, err)
+	require.Empty(t, body)
 }

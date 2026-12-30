@@ -213,8 +213,8 @@ func TestSend_UnsupportedRequestContentType(t *testing.T) {
 	ts := jsonServer(200, `{}`)
 	defer ts.Close()
 
-	// A POST with an XML content type fails when assembling the request body
-	err := Post(ts.URL).AllowPrivateIPs(true).ContentType(ContentTypeXML).Send()
+	// A POST with a content type that has no encoder fails when assembling the request body
+	err := Post(ts.URL).AllowPrivateIPs(true).ContentType("application/octet-stream").Send()
 	require.Error(t, err)
 }
 

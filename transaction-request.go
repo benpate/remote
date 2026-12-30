@@ -3,6 +3,7 @@ package remote
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"io"
 	"net/url"
 
@@ -90,6 +91,18 @@ func (t *Transaction) RequestBody() ([]byte, error) {
 			err = derp.WrapHTTPError(err, t.request, t.response)
 			err = derp.Wrap(err, location, "Error Marshalling JSON", t.body, derp.WithInternal())
 			return nil, err
+		}
+
+
+	case ContentTypeXML,
+		contentTypeNonStandardXMLText,
+		ContentTypeRSSXML,
+		ContentTypeAtomXML:
+
+		result, err := xml.Marshal(t.body)
+
+		if err != nil {
+			return nil, derp.Wrap(err, location, "Error Marshalling XML", derp.WithInternal())
 		}
 
 		return result, nil
